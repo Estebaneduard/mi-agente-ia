@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mi Agente IA 🤖</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: sans-serif; background: #0f0f0f; color: #e0e0e0; height: 100vh; display: flex; flex-direction: column; }
+  header { background: #1a1a2e; padding: 16px 24px; border-bottom: 1px solid #333; display: flex; align-items: center; gap: 10px; }
+  header h1 { font-size: 20px; color: #7c6af7; }
+  #chat { flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+  .mensaje { max-width: 80%; padding: 12px 16px; border-radius: 12px; line-height: 1.6; }
+  .usuario { background: #7c6af7; align-self: flex-end; color: white; }
+  .agente { background: #1e1e1e; align-self: flex-start; border: 1px solid #333; }
+  .herramienta { background: #0d2137; border: 1px solid #1a4a6e; align-self: flex-start; font-family: monospace; font-size: 13px; width: 100%; }
+  .herramienta .tool-name { color: #4fc3f7; font-weight: bold; margin-bottom: 4px; }
+  .herramienta .tool-args { color: #aaa; }
+  .resultado { background: #0d1f0d; border: 1px solid #1a4a1a; align-self: flex-start; font-family: monospace; font-size: 13px; color: #81c784; width: 100%; }
+  .paso { color: #555; font-size: 12px; align-self: center; }
+  .final { background: #1a2e1a; border: 1px solid #2e5e2e; color: #a5d6a7; }
+  #input-area { padding: 16px 24px; background: #1a1a1a; border-top: 1px solid #333; display: flex; gap: 10px; }
+  #input { flex: 1; background: #2a2a2a; border: 1px solid #444; color: #e0e0e0; padding: 12px 16px; border-radius: 8px; font-size: 15px; outline: none; }
+  #input:focus { border-color: #7c6af7; }
+  #btn { background: #7c6af7; color: white; border: none; padding: 12px 24px; border-radius: 8px; cursor: pointer; font-size: 15px; }
+  #btn:hover { background: #6a58e0; }
+  #btn:disabled { background: #444; cursor: not-allowed; }
+</style>
+</head>
+<body>
+<header>
+  <span style="font-size:24px">🤖</span>
+  <h1>Mi Agente IA</h1>
+</header>
+<div id="chat"></div>
+<div id="input-area">
+  <input id="input" type="text" placeholder="¿Qué quieres que haga el agente?" />
+  <button id="btn" onclick="enviar()">Enviar</button>
+</div>
+<script>
+const chat = document.getElementById('chat');
+const input = document.getElementById('input');
+const btn = document.getElementById('btn');
+
+input.addEventListener('keydown', e => { if (e.key === 'Enter') enviar(); });
+
+function agregar(clase, html) {
+  const div = document.createElement('div');
+  div.className = `mensaje ${clase}`;
+  div.innerHTML = html;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  return div;
+}
+
+async function enviar() {
+  const texto = input.value.trim();
+  if (!texto) return;
+  input.value = '';
+  btn.disabled = true;
+
+  agregar('usuario', texto);
+
+  const respuesta = await fetch('/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mensaje: texto })
+  });
+
+  const reader = respuesta.body.getReader();
+  const decoder = new TextDecoder();
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    const lineas = decoder.decode(value).split('\n');
+    for (const linea of lineas) {
+      if (!linea.startsWith('data: ')) continue;
+      const datos = JSON.parse(linea.slice(6));
+
+      if (datos.tipo === 'paso') {
+        agregar('paso', datos.texto);
+      } else if (datos.tipo === 'herramienta') {
+        agregar('herramienta', `<div class="tool-name">🔧 ${datos.nombre}</div><div class="tool-args">${JSON.stringify(datos.args, null, 2)}</div>`);
+      } else if (datos.tipo === 'resultado') {
+        agregar('resultado', `<pre>${datos.texto}</pre>`);
+      } else if (datos.tipo === 'final') {
+        agregar('final agente', datos.texto);
+      }
+    }
+  }
+  btn.disabled = false;
+  input.focus();
+}
+</script>
+</body>
+</html>
