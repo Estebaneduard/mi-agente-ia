@@ -2,7 +2,8 @@ import subprocess
 from groq import Groq
 import json
 
-client = Groq(api_key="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")
+import os
+client = Groq(api_key=os.environ.get("GROQ_API_KEY"))
 MODELO = "llama-3.3-70b-versatile"
 
 def ejecutar_comando(comando: str) -> str:
